@@ -84,3 +84,7 @@ Built on [Demucs](https://pypi.org/project/demucs/), [Basic Pitch](https://githu
 [librosa](https://librosa.org), [music21](https://github.com/cuthbertLab/music21) and
 [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org), which is included in `web/` under the licences
 in `licenses/`. Built with help from Claude Code.
+
+## Licence
+
+[MIT](LICENSE). The bundled OpenSheetMusicDisplay keeps its own licence, in `licenses/`.
