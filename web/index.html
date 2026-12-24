@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>song2sheet</title>
+<style>
+  :root {
+    color-scheme:dark;
+    --lacquer:#160d0b; --wood:#2a1613; --rail:#3b211c; --edge:#5d3a31;
+    --ivory:#f7f1e3; --soft:#d3c1b0; --brass:#e0b767; --brass-deep:#b98b3c; --felt:#a52a33;
+    --paper:#fffdf7; --keys:112px;
+    --display:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  }
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  body {
+    margin:0; min-height:100vh; overflow-x:clip; color:var(--ivory); font:16px/1.5 "Segoe UI",system-ui,sans-serif;
+    background:
+      radial-gradient(90% 520px at 50% 0, #6b2c25 0, transparent 75%),
+      repeating-linear-gradient(91deg, #ffffff05 0 2px, transparent 2px 9px, #0000001c 9px 11px, transparent 11px 23px),
+      linear-gradient(#34191500, var(--lacquer) 900px), var(--wood);
+  }
+  main { position:relative; max-width:1040px; margin:0 auto; padding:0 20px calc(var(--keys) + 56px) }
+
+  header { position:relative; padding:52px 0 40px; text-align:center }
+  .staff { position:absolute; left:50%; top:14px; width:100vw; height:118px; transform:translateX(-50%); color:var(--brass); opacity:.2; pointer-events:none }
+  h1 { position:relative; margin:0; font:400 clamp(42px,8vw,68px)/1.1 var(--display); color:var(--brass); text-shadow:0 1px 0 #000, 0 0 40px #e0b76740 }
+  header p { position:relative; margin:18px auto 0; max-width:46ch; color:var(--ivory) }
+
+  .panel { background:linear-gradient(#3b211ce6,#28150fe6); border:1px solid var(--edge); border-radius:14px; padding:24px; box-shadow:0 18px 40px #0007, inset 0 1px 0 #ffffff1a }
+  fieldset { border:0; padding:0; margin:0; display:grid; grid-template-columns:1fr 1fr; gap:12px }
+  legend { padding:0; margin-bottom:10px; font:400 22px/1.2 var(--display) }
+  .pick { position:relative; display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid var(--edge); border-radius:10px; background:#0003; cursor:pointer }
+  .pick:hover { border-color:var(--brass-deep) }
+  .pick input { position:absolute; opacity:0 }
+  .pick svg { flex:none; width:26px; height:26px; color:var(--soft) }
+  .pick:has(:checked) { background:var(--ivory); border-color:var(--ivory); color:#2a1613 }
+  .pick:has(:checked) svg { color:var(--felt) }
+  .pick:has(:focus-visible) { outline:3px solid var(--brass); outline-offset:3px }
+
+  .bar { display:flex; flex-wrap:wrap; gap:12px 16px; align-items:end; margin-top:18px }
+  .bar label { display:grid; gap:5px; font-size:14px; color:var(--soft) }
+  .drop { position:relative; flex:1 1 300px; min-height:76px; align-content:center; padding:12px 18px; border:1.5px dashed var(--brass-deep); border-radius:10px; background:#0003 }
+  .drop:hover, .drop.over { background:#e0b7671f }
+  .drop:has(:focus-visible) { outline:3px solid var(--brass); outline-offset:2px }
+  .drop input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+  .drop b { font-weight:600; font-size:16px; color:var(--ivory); overflow-wrap:anywhere }
+  input[type=number], select { font:inherit; color:var(--ivory); padding:9px 12px; border:1px solid var(--edge); border-radius:8px; background:#1b0f0c; max-width:100% }
+  input[type=number] { width:104px }
+
+  button, a.btn { font:inherit; padding:9px 16px; border:1px solid var(--edge); border-radius:8px; background:#1b0f0c; color:var(--ivory); cursor:pointer; text-decoration:none; transition:background .15s, border-color .15s }
+  button:hover:not(:disabled), a.btn:hover, select:hover, input[type=number]:hover { border-color:var(--brass) }
+  button.main { background:linear-gradient(#efcd85,var(--brass-deep)); border-color:#f3d798; color:#24120d; font-weight:600; box-shadow:0 2px 0 #7a5820, 0 6px 16px #0006 }
+  button.main:hover:not(:disabled) { background:linear-gradient(#f7dda2,#c89a49) }
+  button.main:active:not(:disabled) { transform:translateY(2px); box-shadow:0 0 0 #7a5820 }
+  button:disabled, select:disabled, input:disabled { opacity:.5; cursor:default }
+  :focus-visible { outline:3px solid var(--brass); outline-offset:2px }
+  #go { margin-top:22px; padding:12px 26px; font-size:17px }
+  #rec::before { content:""; display:inline-block; width:12px; height:12px; margin-right:9px; border-radius:50%; background:#f0525d; vertical-align:-1px }
+  #rec.on { background:var(--felt); border-color:#e2737b }
+  #rec.on::before { background:#fff; border-radius:2px }
+  #clock { align-self:end; line-height:44px; font-variant-numeric:tabular-nums }
+  meter { align-self:end; width:150px; height:14px; margin-bottom:15px }
+  meter::-webkit-meter-bar { height:10px; background:#1b0f0c; border:1px solid var(--edge); border-radius:5px }
+  meter::-webkit-meter-optimum-value { background:var(--brass); border-radius:5px }
+  #hint { margin:10px 0 0; font-size:14px; color:var(--soft); max-width:70ch }
+  #take { display:block; margin-top:14px; width:380px; max-width:100% }
+
+  #status { min-height:24px; margin:20px 0 16px; text-align:center }
+  #status.bad { padding:10px 16px; border-radius:8px; background:#5c1620; border:1px solid #c4525d }
+  .tools { margin-bottom:18px; padding:16px 20px }
+  .tools .bar { align-items:center; margin:0 }
+  .tools .bar + .bar { margin-top:14px; padding-top:14px; border-top:1px solid var(--edge) }
+  .tools .push { margin-left:auto }
+  .bar .inline { display:flex; align-items:center; gap:10px }
+  .fix { padding:6px 12px; font-size:14px }
+
+  .page { background:var(--paper); color:#2a1613; border-radius:4px; box-shadow:0 2px 0 #d8cdb4, 0 22px 50px #000a }
+  #sheet { padding:20px; overflow-x:auto }
+  #blank { padding:44px 40px 52px; text-align:center }
+  #blank p { margin:0 0 26px; font:italic 21px/1.3 var(--display); color:#5b4438 }
+  #blank div { height:45px; margin-top:34px; background:repeating-linear-gradient(#b9a893 0 1px, transparent 1px 11px); border:solid #b9a893; border-width:0 1px }
+
+  #keyboard { position:fixed; z-index:2; inset:auto 0 0; height:var(--keys); padding-top:16px; background:linear-gradient(#0d0706 0 9px, var(--felt) 9px 15px, #000 15px); box-shadow:0 -12px 30px #0009; touch-action:none; user-select:none }
+  #keys { position:relative; display:flex; height:100% }
+  .white { flex:1; border:solid #a99f8c; border-width:0 1px 0 0; border-radius:0 0 4px 4px; background:linear-gradient(#d9d0bd,#fffcf2 18%,#f6efdf) }
+  .black { position:absolute; top:0; height:61%; border-radius:0 0 3px 3px; background:linear-gradient(90deg,#000,#40362f 30%,#0d0908 75%); box-shadow:1px 3px 3px #0008 }
+  .white.right { background:linear-gradient(#c99a45,#f3cd7d) } .black.right { background:linear-gradient(#8f6720,#e0b767) }
+  .white.left { background:linear-gradient(#8f1f29,#d9606a) } .black.left { background:linear-gradient(#5e1119,#b8323d) }
+  .white.wave { background:linear-gradient(#d9c18c,#fbe6b5) }
+
+  @media (max-width:640px) {
+    :root { --keys:86px }
+    main { padding-inline:14px }
+    header { padding:36px 0 26px } .staff { top:10px; height:88px }
+    .panel { padding:18px 16px }
+    fieldset { grid-template-columns:1fr }
+    .tools .push { margin-left:0 }
+    #sheet { padding:8px } #blank { padding:30px 18px 36px }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .white, .black { transition:background .12s }
+    #rec.on::before { animation:pulse 1s infinite alternate }
+    @keyframes pulse { to { opacity:.35 } }
+  }
+</style>
+<main>
+  <header>
+    <svg class="staff" viewBox="0 0 1200 150" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path vector-effect="non-scaling-stroke" d="M0 50C300-10 500 120 800 60S1100 20 1200 50M0 64C300 4 500 134 800 74S1100 34 1200 64M0 78C300 18 500 148 800 88S1100 48 1200 78M0 92C300 32 500 162 800 102S1100 62 1200 92M0 106C300 46 500 176 800 116S1100 76 1200 106"/>
+    </svg>
+    <h1>song2sheet</h1>
+    <p>Turn up to a minute of a song into a draft piano score. Everything runs on this computer.</p>
+  </header>
+  <form id="form" class="panel">
+    <fieldset>
+      <legend>Where is the song?</legend>
+      <label class="pick"><input type="radio" name="from" value="upload" checked>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+        Upload a file</label>
+      <label class="pick"><input type="radio" name="from" value="record">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+        Record it playing</label>
+    </fieldset>
+    <div class="bar" id="upload">
+      <label class="drop"><b id="filename">Choose a song or drop it here</b><span>MP3, WAV, FLAC or OGG</span><input type="file" id="file" accept=".mp3,.wav,.flac,.ogg" required></label>
+      <label>Start (seconds)<input type="number" id="start" value="0" min="0" step="any"></label>
+      <label>Length (seconds)<input type="number" id="seconds" value="30" min="4" max="60" step="any"></label>
+    </div>
+    <div id="record" hidden>
+      <div class="bar">
+        <label>Listen to<select id="source"><option value="mic">Microphone</option><option value="computer">This computer's sound</option></select></label>
+        <button type="button" id="rec">Start recording</button>
+        <span id="clock" aria-live="off"></span>
+        <meter id="level" min="0" max="1" value="0" aria-label="Sound level" hidden></meter>
+      </div>
+      <p id="hint"></p>
+      <audio id="take" controls hidden></audio>
+    </div>
+    <button class="main" id="go">Write the score</button>
+  </form>
+  <p id="status" role="status"></p>
+  <div id="blank" class="page"><p>Your score will appear here</p><div></div><div></div></div>
+  <section id="result" hidden>
+    <div class="panel tools">
+      <div class="bar">
+        <button class="main" id="play">Play score</button><button id="original">Play original</button>
+        <label class="inline">Left hand <select id="style"><option value="held">Held chords</option><option value="bass-chord">Bass and chords</option><option value="broken">Broken chords</option></select></label>
+        <a class="btn push" id="xml">Download MusicXML</a><a class="btn" id="mid">Download MIDI</a>
+      </div>
+      <div class="bar">
+        <span>Looks wrong?</span>
+        <button class="fix" id="half">Halve tempo</button><button class="fix" id="double">Double tempo</button>
+        <button class="fix" id="shift">Move barlines one beat</button><button class="fix" id="nudge">Move notes half a beat</button>
+      </div>
+    </div>
+    <div id="sheet" class="page"></div>
+  </section>
+</main>
+<div id="keyboard" aria-hidden="true"><div id="keys"></div></div>
+<script src="osmd.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("sheet", { drawPartNames:false, drawSubtitle:false, autoResize:true });
+let result, scale = 1, shift = 0, half = false, used, urls = [], ctx, audio, timer;
+
+// The keyboard: 88 keys, or the middle 52 on a narrow screen.
+const keys = {};
+function drawKeys() {
+  const [low, high] = innerWidth < 640 ? [33, 84] : [21, 108];
+  if (keys.low === low) return;
+  for (const k in keys) delete keys[k];
+  keys.low = low;
+  const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12);
+  const all = Array.from({ length:high - low + 1 }, (_, i) => low + i), width = 100 / all.filter(m => !isBlack(m)).length;
+  let whites = 0;
+  $("keys").replaceChildren(...all.map(m => {
+    const key = keys[m] = document.createElement("div");
+    key.dataset.midi = m;
+    key.className = isBlack(m) ? "black" : "white";
+    if (isBlack(m)) { key.style.left = `${(whites - .31) * width}%`; key.style.width = `${.62 * width}%`; }
+    else whites++;
+    return key;
+  }));
+}
+drawKeys(); addEventListener("resize", drawKeys);
+const unlight = () => document.querySelectorAll("#keys .right, #keys .left, #keys .wave").forEach(k => k.classList.remove("right", "left", "wave"));
+
+let touchContext, held;  // playing the keys by hand
+function press(e) {
+  const key = document.elementFromPoint(e.clientX, e.clientY)?.closest("#keys > div");
+  if (key === held) return;
+  held?.classList.remove("right"); held = key;
+  if (!key) return;
+  touchContext ??= new AudioContext(); touchContext.resume();
+  key.classList.add("right"); tone(touchContext, +key.dataset.midi, touchContext.currentTime, 1.2, .25);
+}
+$("keyboard").onpointerdown = e => { if (e.button) return; press(e); addEventListener("pointermove", press); };
+for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => {
+  removeEventListener("pointermove", press); held?.classList.remove("right"); held = null;
+});
+
+function followScore(playing, t0, spb) {
+  const notes = [...result.melody.map(([on, d, p]) => [on, d, [p], "right"]), ...result.left.map(([on, d, ps]) => [on, d, ps, "left"])];
+  (function frame() {
+    if (ctx !== playing) return;
+    const beat = (playing.currentTime - t0) / spb;
+    unlight();
+    for (const [on, d, ps, hand] of notes) if (beat >= on && beat < on + d * .92) ps.forEach(p => keys[p]?.classList.add(hand));
+    requestAnimationFrame(frame);
+  })();
+}
+
+function say(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : ""; }
+
+function stop() {
+  if (ctx) { ctx.close(); ctx = null; }
+  if (audio) { audio.pause(); audio = null; }
+  clearInterval(timer); unlight();
+  $("play").textContent = "Play score"; $("original").textContent = "Play original";
+}
+
+async function run(input, newScale, newShift, newHalf, newStyle) {
+  stop();
+  const buttons = document.querySelectorAll("button, select, input");
+  buttons.forEach(b => b.disabled = true);
+  const began = Date.now();
+  const tick = () => say(`Listening to the song… ${Math.round((Date.now() - began) / 1000)} s. A new clip can take a few minutes; adjustments are quicker.`);
+  tick(); const clock = setInterval(tick, 1000);
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches, whites = document.querySelectorAll("#keys .white");
+  let step = 0;
+  const wave = still ? 0 : setInterval(() => {  // a slow glissando while it works
+    unlight(); for (let i = 0; i < 3; i++) whites[(step + i * 2) % whites.length].classList.add("wave"); step++;
+  }, 140);
+  try {
+    const body = new FormData();
+    body.append("file", input.file); body.append("start", input.start); body.append("seconds", input.seconds);
+    body.append("tempo_scale", newScale); body.append("downbeat_shift", newShift);
+    body.append("half_beat", newHalf);
+    body.append("style", newStyle);
+    const res = await fetch("/api/transcribe", { method:"POST", body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The transcription failed. Check the terminal for details.");
+    result = data; used = input; scale = result.tempo_scale; shift = newShift; half = newHalf; $("style").value = result.style;
+    $("result").hidden = false; $("blank").hidden = true;
+    await osmd.load(result.musicxml); osmd.render();
+    urls.forEach(URL.revokeObjectURL);
+    const midi = Uint8Array.from(atob(result.midi), c => c.charCodeAt(0));
+    const stem = input.file.name.replace(/\.[^.]+$/, "");
+    urls = [[$("xml"), result.musicxml, ".musicxml"], [$("mid"), midi, ".mid"]].map(([a, part, ext]) => {
+      a.href = URL.createObjectURL(new Blob([part])); a.download = stem + ext; return a.href;
+    });
+    clearInterval(clock);
+    say(`${result.key}, ${Math.round(result.bpm)} BPM, ${result.bars} bars. Melody taken from the ${result.melody_source}${result.melody_raised ? ", written an octave higher" : ""}.`);
+  } catch (e) { clearInterval(clock); say(e.message, true); }
+  clearInterval(wave); unlight();
+  buttons.forEach(b => b.disabled = false);
+  showSource();
+}
+
+const MAX_SECONDS = 60, MIN_SECONDS = 4;
+const HINTS = {
+  mic: "Play the song near the microphone, with little other noise. Up to 60 seconds.",
+  computer: "Clearer than the microphone. When the browser asks what to share, pick a tab or the entire screen and turn on audio sharing. Up to 60 seconds.",
+};
+let recorder, take;  // take: { file, seconds }
+const recording = () => document.querySelector("[name=from]:checked").value === "record";
+
+function showSource() {
+  $("upload").hidden = recording(); $("record").hidden = !recording();
+  $("file").required = !recording();
+  $("hint").textContent = HINTS[$("source").value];
+  $("go").disabled = !!recorder || (recording() && !take);
+}
+document.querySelectorAll("[name=from]").forEach(r => r.onchange = () => { recorder?.stop(); say(""); showSource(); });
+$("source").onchange = showSource;
+$("file").onchange = () => { $("filename").textContent = $("file").files[0]?.name || "Choose a song or drop it here"; };
+for (const [event, over] of [["dragenter", true], ["dragleave", false], ["drop", false]]) $("file").addEventListener(event, () => $("file").parentElement.classList.toggle("over", over));
+showSource(); $("file").onchange();
+
+async function openSound(source) {
+  if (source === "mic") {
+    // Voice-call clean-up treats music as noise, so switch it off.
+    return navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+  }
+  const shared = await navigator.mediaDevices.getDisplayMedia({
+    video:true, systemAudio:"include", audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+  if (!shared.getAudioTracks().length) {
+    shared.getTracks().forEach(t => t.stop());
+    throw new Error("No sound was shared. Try again and turn on audio sharing in the browser's prompt.");
+  }
+  return shared;
+}
+
+const REFUSED = {
+  NotAllowedError: "Recording wasn't allowed. Allow it in the browser's site settings, then try again.",
+  NotFoundError: "No microphone was found. Connect one, or record this computer's sound instead.",
+  NotReadableError: "The microphone is being used by another app. Close that app and try again.",
+};
+
+$("rec").onclick = async () => {
+  if (recorder) return recorder.stop();
+  stop(); say("");
+  $("rec").disabled = true;
+  let sound;
+  try { sound = await openSound($("source").value); }
+  catch (e) { say(REFUSED[e.name] || e.message, true); return; }
+  finally { $("rec").disabled = false; }
+  if (!recording()) { sound.getTracks().forEach(t => t.stop()); return; }
+
+  const chunks = [], began = performance.now();
+  const meterContext = new AudioContext(), analyser = meterContext.createAnalyser();
+  const audioOnly = new MediaStream(sound.getAudioTracks());
+  meterContext.createMediaStreamSource(audioOnly).connect(analyser);
+  const wave = new Float32Array(analyser.fftSize);
+  recorder = new MediaRecorder(audioOnly, { audioBitsPerSecond:256000 });
+  const tick = setInterval(() => {
+    const seconds = (performance.now() - began) / 1000;
+    $("clock").textContent = `${Math.floor(seconds)} of ${MAX_SECONDS} s`;
+    analyser.getFloatTimeDomainData(wave);
+    $("level").value = Math.min(1, 3 * Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length));
+    if (seconds >= MAX_SECONDS) recorder?.stop();
+  }, 100);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = async () => {
+    clearInterval(tick); meterContext.close();
+    sound.getTracks().forEach(t => t.stop());
+    $("rec").textContent = "Record again"; $("rec").classList.remove("on"); $("level").hidden = true; $("clock").textContent = "";
+    $("source").disabled = false;
+    try { keep(await toWav(new Blob(chunks))); }
+    catch (e) { say(e.message, true); }
+    recorder = null; showSource();
+  };
+  sound.getAudioTracks()[0].onended = () => recorder?.stop();  // sharing ended from the browser's bar
+  take = null; $("take").hidden = true;
+  $("rec").textContent = "Stop recording"; $("rec").classList.add("on"); $("level").hidden = false; $("source").disabled = true;
+  recorder.start(); showSource();
+};
+
+function keep(made) {
+  if (made.seconds < MIN_SECONDS) throw new Error(`Record at least ${MIN_SECONDS} seconds.`);
+  if (made.peak < .003) throw new Error("The recording is silent. Check that the right sound source is playing, then record again.");
+  take = made;
+  if ($("take").src) URL.revokeObjectURL($("take").src);
+  $("take").src = URL.createObjectURL(take.file); $("take").hidden = false;
+  say(`Recorded ${Math.round(take.seconds)} seconds. Listen back, or write the score.`);
+}
+
+// The server can't read the browser's own recording format, so convert to WAV and even out the volume.
+async function toWav(blob) {
+  const rate = 44100, sound = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await blob.arrayBuffer());
+  const left = sound.getChannelData(0), right = sound.getChannelData(sound.numberOfChannels > 1 ? 1 : 0);
+  const n = Math.min(left.length, rate * MAX_SECONDS), mono = new Float32Array(n);
+  let peak = 0;
+  for (let i = 0; i < n; i++) { mono[i] = (left[i] + right[i]) / 2; peak = Math.max(peak, Math.abs(mono[i])); }
+  const view = new DataView(new ArrayBuffer(44 + n * 2));
+  const text = (at, word) => [...word].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF"); view.setUint32(4, 36 + n * 2, true); text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, "data"); view.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) view.setInt16(44 + i * 2, mono[i] / (peak || 1) * .9 * 32767, true);
+  return { file:new File([view], "Recording.wav", { type:"audio/wav" }), seconds:n / rate, peak };
+}
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  $("take").pause();
+  run(recording() ? { file:take.file, start:0, seconds:take.seconds }
+    : { file:$("file").files[0], start:$("start").value || 0, seconds:$("seconds").value || 30 }, "auto", 0, false, "auto");
+};
+$("half").onclick = () => run(used, Math.max(.25, scale / 2), shift, half, $("style").value);
+$("double").onclick = () => run(used, Math.min(4, scale * 2), shift, half, $("style").value);
+$("shift").onclick = () => run(used, scale, (shift + 1) % 4, half, $("style").value);
+$("nudge").onclick = () => run(used, scale, shift, !half, $("style").value);
+$("style").onchange = () => run(used, scale, shift, half, $("style").value);
+
+function tone(out, midi, at, length, level) {
+  const osc = out.createOscillator(), gain = out.createGain();
+  osc.type = "triangle"; osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(level, at + .01);
+  gain.gain.exponentialRampToValueAtTime(level * .3, at + Math.max(.05, length * .9));
+  gain.gain.linearRampToValueAtTime(0, at + Math.max(.06, length));
+  osc.connect(gain).connect(out.destination); osc.start(at); osc.stop(at + length + .05);
+}
+$("play").onclick = () => {
+  if (ctx) return stop();
+  stop(); ctx = new AudioContext();
+  const spb = 60 / result.bpm, t0 = ctx.currentTime + .1;
+  result.melody.forEach(([on, d, p]) => tone(ctx, p, t0 + on * spb, d * spb, .25));
+  result.left.forEach(([on, d, ps]) => ps.forEach(p => tone(ctx, p, t0 + on * spb, d * spb, ps.length > 1 ? .08 : .14)));
+  $("play").textContent = "Stop"; followScore(ctx, t0, spb);
+  timer = setTimeout(stop, (result.bars * 4 * spb + .5) * 1000);
+};
+$("original").onclick = () => {
+  if (audio) return stop();
+  stop(); audio = new Audio(URL.createObjectURL(used.file));
+  audio.currentTime = +used.start; audio.play();
+  const end = +used.start + +used.seconds;
+  audio.ontimeupdate = () => { if (audio && audio.currentTime >= end) stop(); };
+  audio.onended = stop; $("original").textContent = "Stop";
+};
+</script>
+</html>

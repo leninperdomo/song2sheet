@@ -1,0 +1,7 @@
+.venv/
+.claude/
+__pycache__/
+*.mid
+*.musicxml
+*.wav
+*.mp3
