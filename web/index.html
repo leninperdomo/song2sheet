@@ -38,6 +38,11 @@
   .pick:has(:checked) svg { color:var(--felt) }
   .pick:has(:focus-visible) { outline:3px solid var(--brass); outline-offset:3px }
 
+  .songs { grid-template-columns:repeat(4,1fr) }
+  .songs .pick { justify-content:center; text-align:center }
+  .note { margin:16px 0 0; font-size:14px; color:var(--soft) }
+  .note a { color:var(--brass) }
+
   .bar { display:flex; flex-wrap:wrap; gap:12px 16px; align-items:end; margin-top:18px }
   .bar label { display:grid; gap:5px; font-size:14px; color:var(--soft) }
   .drop { position:relative; flex:1 1 300px; min-height:76px; align-content:center; padding:12px 18px; border:1.5px dashed var(--brass-deep); border-radius:10px; background:#0003 }
@@ -94,7 +99,7 @@
     main { padding-inline:14px }
     header { padding:36px 0 26px } .staff { top:10px; height:88px }
     .panel { padding:18px 16px }
-    fieldset { grid-template-columns:1fr }
+    fieldset { grid-template-columns:1fr } .songs { grid-template-columns:1fr 1fr }
     .tools .push { margin-left:0 }
     #sheet { padding:8px } #blank { padding:30px 18px 36px }
   }
@@ -110,9 +115,17 @@
       <path vector-effect="non-scaling-stroke" d="M0 50C300-10 500 120 800 60S1100 20 1200 50M0 64C300 4 500 134 800 74S1100 34 1200 64M0 78C300 18 500 148 800 88S1100 48 1200 78M0 92C300 32 500 162 800 102S1100 62 1200 92M0 106C300 46 500 176 800 116S1100 76 1200 106"/>
     </svg>
     <h1>song2sheet</h1>
-    <p>Turn up to a minute of a song into a draft piano score. Everything runs on this computer.</p>
+    <p data-app>Turn up to a minute of a song into a draft piano score. Everything runs on this computer.</p>
+    <p data-demo-only hidden>It listens to a song and writes a piano score for two hands. Press Play score and watch the keys.</p>
   </header>
-  <form id="form" class="panel">
+  <section class="panel" data-demo-only hidden>
+    <fieldset class="songs">
+      <legend>Pick a song</legend>
+      <!--songs-->
+    </fieldset>
+    <p class="note">The program wrote these scores by listening to recordings, made here with computer instruments from public-domain tunes. They were prepared ahead of time so they open instantly. To use your own songs, <a href="https://github.com/leninperdomo/song2sheet">get the full app on GitHub</a>.</p>
+  </section>
+  <form id="form" class="panel" data-app>
     <fieldset>
       <legend>Where is the song?</legend>
       <label class="pick"><input type="radio" name="from" value="upload" checked>
@@ -148,7 +161,7 @@
         <label class="inline">Left hand <select id="style"><option value="held">Held chords</option><option value="bass-chord">Bass and chords</option><option value="broken">Broken chords</option></select></label>
         <a class="btn push" id="xml">Download MusicXML</a><a class="btn" id="mid">Download MIDI</a>
       </div>
-      <div class="bar">
+      <div class="bar" data-app>
         <span>Looks wrong?</span>
         <button class="fix" id="half">Halve tempo</button><button class="fix" id="double">Double tempo</button>
         <button class="fix" id="shift">Move barlines one beat</button><button class="fix" id="nudge">Move notes half a beat</button>
@@ -220,6 +233,21 @@ function stop() {
   $("play").textContent = "Play score"; $("original").textContent = "Play original";
 }
 
+async function show(data, name) {
+  result = data; $("style").value = result.style;
+  $("result").hidden = false; $("blank").hidden = true;
+  await osmd.load(result.musicxml); osmd.render();
+  urls.forEach(URL.revokeObjectURL);
+  const midi = Uint8Array.from(atob(result.midi), c => c.charCodeAt(0));
+  urls = [[$("xml"), result.musicxml, ".musicxml"], [$("mid"), midi, ".mid"]].map(([a, part, ext]) => {
+    a.href = URL.createObjectURL(new Blob([part])); a.download = name + ext; return a.href;
+  });
+}
+
+function describe() {
+  say(`${result.key}, ${Math.round(result.bpm)} BPM, ${result.bars} bars. Melody taken from the ${result.melody_source}${result.melody_raised ? ", written an octave higher" : ""}.`);
+}
+
 async function run(input, newScale, newShift, newHalf, newStyle) {
   stop();
   const buttons = document.querySelectorAll("button, select, input");
@@ -241,17 +269,10 @@ async function run(input, newScale, newShift, newHalf, newStyle) {
     const res = await fetch("/api/transcribe", { method:"POST", body });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The transcription failed. Check the terminal for details.");
-    result = data; used = input; scale = result.tempo_scale; shift = newShift; half = newHalf; $("style").value = result.style;
-    $("result").hidden = false; $("blank").hidden = true;
-    await osmd.load(result.musicxml); osmd.render();
-    urls.forEach(URL.revokeObjectURL);
-    const midi = Uint8Array.from(atob(result.midi), c => c.charCodeAt(0));
-    const stem = input.file.name.replace(/\.[^.]+$/, "");
-    urls = [[$("xml"), result.musicxml, ".musicxml"], [$("mid"), midi, ".mid"]].map(([a, part, ext]) => {
-      a.href = URL.createObjectURL(new Blob([part])); a.download = stem + ext; return a.href;
-    });
+    used = input; scale = data.tempo_scale; shift = newShift; half = newHalf;
+    await show(data, input.file.name.replace(/\.[^.]+$/, ""));
     clearInterval(clock);
-    say(`${result.key}, ${Math.round(result.bpm)} BPM, ${result.bars} bars. Melody taken from the ${result.melody_source}${result.melody_raised ? ", written an octave higher" : ""}.`);
+    describe();
   } catch (e) { clearInterval(clock); say(e.message, true); }
   clearInterval(wave); unlight();
   buttons.forEach(b => b.disabled = false);
@@ -396,11 +417,33 @@ $("play").onclick = () => {
 };
 $("original").onclick = () => {
   if (audio) return stop();
-  stop(); audio = new Audio(URL.createObjectURL(used.file));
+  stop(); audio = new Audio(used.url || URL.createObjectURL(used.file));
   audio.currentTime = +used.start; audio.play();
   const end = +used.start + +used.seconds;
   audio.ontimeupdate = () => { if (audio && audio.currentTime >= end) stop(); };
   audio.onended = stop; $("original").textContent = "Stop";
 };
+
+// The online demo (see demo/build.py) has no server: it shows scores made ahead of time.
+if (document.documentElement.hasAttribute("data-demo")) {
+  document.querySelectorAll("[data-app]").forEach(e => e.hidden = true);
+  document.querySelectorAll("[data-demo-only]").forEach(e => e.hidden = false);
+  let song, asked = 0;
+  const open = async id => {
+    stop();
+    const turn = ++asked;
+    try {
+      const res = await fetch(`songs/${id}.json`);
+      if (!res.ok) throw new Error();
+      const loaded = await res.json();
+      if (turn !== asked) return;  // another song was picked meanwhile
+      song = loaded; used = { url:`songs/${id}.mp3`, start:0, seconds:song.seconds };
+      await show(song.styles[song.style], song.title); describe();
+    } catch { if (turn === asked) say("That score couldn't be loaded. Check your connection and pick it again.", true); }
+  };
+  document.querySelectorAll("[name=song]").forEach(r => r.onchange = () => open(r.value));
+  $("style").onchange = async () => { stop(); await show(song.styles[$("style").value], song.title); };
+  open(document.querySelector("[name=song]:checked").value);
+}
 </script>
 </html>

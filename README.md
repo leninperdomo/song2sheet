@@ -4,9 +4,11 @@ Turns up to a minute of a song into a draft piano score: melody in the right han
 built from the chords in the left, plus chord symbols. Upload a file or record a song as it plays, then
 listen back while the on-screen piano shows both hands.
 
+**[Try the online demo](https://leninperdomo.github.io/song2sheet/)** with four ready-made scores.
+
 ![A two-hand score of Ode to Joy, with the keys lighting up during playback](docs/score.jpg)
 
-Everything runs on your own computer. No audio is uploaded anywhere.
+The full app runs on your own computer. No audio is uploaded anywhere.
 
 ## How it works
 
@@ -47,6 +49,11 @@ On the page, either **upload a file** or **record it playing**, for up to 60 sec
   than the microphone. It needs Chrome or Edge.
 
 Recordings stay on this computer.
+
+## Online demo
+
+The demo has no server. `python -m demo.build` runs the pipeline on the four test songs and saves the page and
+scores to `site/`, which is published from the `gh-pages` branch.
 
 ## Accuracy
 

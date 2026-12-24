@@ -5,3 +5,4 @@ __pycache__/
 *.musicxml
 *.wav
 *.mp3
+site/
